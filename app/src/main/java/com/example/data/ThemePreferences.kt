@@ -62,7 +62,12 @@ data class UserPreferences(
     val aiModel: AiModelChoice = AiModelChoice.FLASH_LITE_35,
     val dockRedNightMode: Boolean = false,
     val dockOledDrift: Boolean = true,
-    val enabledModuleIds: Set<String> = setOf("dashboard", "caddy", "ssh", "jellyfin", "syncthing", "tailscale")
+    val enabledModuleIds: Set<String> = setOf("dashboard", "ftp", "caddy", "ssh", "jellyfin", "syncthing", "tailscale"),
+    val ftpPort: Int = 2121,
+    val ftpUsername: String = "venu",
+    val ftpPassword: String = "venu-2121",
+    val ftpAllowAnonymous: Boolean = false,
+    val ftpReadOnly: Boolean = false
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -82,6 +87,11 @@ class PreferencesRepository(private val context: Context) {
         val DOCK_RED_NIGHT = booleanPreferencesKey("dock_red_night")
         val DOCK_OLED_DRIFT = booleanPreferencesKey("dock_oled_drift")
         val ENABLED_MODULES = stringSetPreferencesKey("enabled_modules")
+        val FTP_PORT = intPreferencesKey("ftp_port")
+        val FTP_USERNAME = stringPreferencesKey("ftp_username")
+        val FTP_PASSWORD = stringPreferencesKey("ftp_password")
+        val FTP_ALLOW_ANON = booleanPreferencesKey("ftp_allow_anonymous")
+        val FTP_READ_ONLY = booleanPreferencesKey("ftp_read_only")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -105,7 +115,12 @@ class PreferencesRepository(private val context: Context) {
             dockRedNightMode = prefs[Keys.DOCK_RED_NIGHT] ?: false,
             dockOledDrift = prefs[Keys.DOCK_OLED_DRIFT] ?: true,
             enabledModuleIds = prefs[Keys.ENABLED_MODULES]
-                ?: setOf("dashboard", "caddy", "ssh", "jellyfin", "syncthing", "tailscale")
+                ?: setOf("dashboard", "ftp", "caddy", "ssh", "jellyfin", "syncthing", "tailscale"),
+            ftpPort = (prefs[Keys.FTP_PORT] ?: 2121).coerceIn(1024, 65535),
+            ftpUsername = prefs[Keys.FTP_USERNAME]?.takeIf { it.isNotBlank() } ?: "venu",
+            ftpPassword = prefs[Keys.FTP_PASSWORD]?.takeIf { it.isNotBlank() } ?: "venu-2121",
+            ftpAllowAnonymous = prefs[Keys.FTP_ALLOW_ANON] ?: false,
+            ftpReadOnly = prefs[Keys.FTP_READ_ONLY] ?: false
         )
     }
 
@@ -170,13 +185,45 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun toggleModuleEnabled(moduleId: String) {
-        if (moduleId == "dashboard") return
+        if (moduleId == "dashboard" || moduleId == "ftp") return
         context.dataStore.edit { prefs ->
             val current = prefs[Keys.ENABLED_MODULES]
-                ?: setOf("dashboard", "caddy", "ssh", "jellyfin", "syncthing", "tailscale")
+                ?: setOf("dashboard", "ftp", "caddy", "ssh", "jellyfin", "syncthing", "tailscale")
             val updated = if (moduleId in current) current - moduleId else current + moduleId
             prefs[Keys.ENABLED_MODULES] = updated
         }
+    }
+
+    suspend fun setFtpPort(port: Int) {
+        context.dataStore.edit { it[Keys.FTP_PORT] = port.coerceIn(1024, 65535) }
+    }
+
+    suspend fun setFtpCredentials(username: String, password: String) {
+        val cleanUser = username.trim().take(32).ifBlank { "venu" }
+        val cleanPass = password.trim().take(48).ifBlank { "venu-2121" }
+        context.dataStore.edit {
+            it[Keys.FTP_USERNAME] = cleanUser
+            it[Keys.FTP_PASSWORD] = cleanPass
+        }
+    }
+
+    suspend fun regenerateFtpPassword(): String {
+        val chars = "abcdefghjkmnpqrstuvwxyz23456789"
+        val random = SecureRandom()
+        val suffix = buildString {
+            repeat(8) { append(chars[random.nextInt(chars.length)]) }
+        }
+        val pass = "vs-$suffix"
+        context.dataStore.edit { it[Keys.FTP_PASSWORD] = pass }
+        return pass
+    }
+
+    suspend fun setFtpAllowAnonymous(allow: Boolean) {
+        context.dataStore.edit { it[Keys.FTP_ALLOW_ANON] = allow }
+    }
+
+    suspend fun setFtpReadOnly(readOnly: Boolean) {
+        context.dataStore.edit { it[Keys.FTP_READ_ONLY] = readOnly }
     }
 
     suspend fun resetThemeDefaults() {

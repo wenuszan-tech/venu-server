@@ -42,6 +42,7 @@ data class ServerAccessLog(
 class LocalWebServer(
     private val vitalsProvider: () -> DeviceVitals,
     private val prefsProvider: () -> UserPreferences,
+    private val ftpStatusProvider: () -> Triple<Boolean, Int, Int> = { Triple(false, 2121, 0) },
     private val onAccessLog: (ServerAccessLog) -> Unit,
     private val onStateChanged: (running: Boolean, activePort: Int, errorMessage: String?) -> Unit
 ) {
@@ -189,6 +190,20 @@ class LocalWebServer(
                 }
                 pathOnly == "/api/modules" -> {
                     val body = buildModulesJson(vitalsProvider(), prefs)
+                    writeResponse(sock, 200, "OK", "application/json; charset=utf-8", body, headOnly = method == "HEAD")
+                    recordLog(method, pathOnly, remote, 200)
+                }
+                pathOnly == "/api/ftp" -> {
+                    val (ftpOn, ftpPort, fileCount) = ftpStatusProvider()
+                    val v = vitalsProvider()
+                    val body = JSONObject()
+                        .put("running", ftpOn)
+                        .put("port", ftpPort)
+                        .put("url", "ftp://${prefs.ftpUsername}@${v.lanIpAddress}:$ftpPort")
+                        .put("readOnly", prefs.ftpReadOnly)
+                        .put("allowAnonymous", prefs.ftpAllowAnonymous)
+                        .put("sharedFiles", fileCount)
+                        .toString()
                     writeResponse(sock, 200, "OK", "application/json; charset=utf-8", body, headOnly = method == "HEAD")
                     recordLog(method, pathOnly, remote, 200)
                 }

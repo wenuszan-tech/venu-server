@@ -58,6 +58,21 @@ object ModuleCatalog {
             aiPrompt = "How can I safely access my Venu Server web dashboard on port 8800 from other devices on my LAN or remotely?"
         ),
         ServerModule(
+            id = "ftp",
+            name = "FTP File Server",
+            summary = "Built-in RFC 959 FTP server (PASV/EPSV/MLSD) for LAN file transfers with FileZilla, WinSCP & Explorer.",
+            category = ModuleCategory.CORE,
+            defaultPort = "2121",
+            memoryRangeLabel = "~15 MB",
+            typicalRamMb = 15,
+            cpuProfile = CpuProfile.LOW,
+            heavyUsageNote = "Streams files in 32 KB buffers; supports resume (REST), read-only & auth controls.",
+            updateDriver = "built-in",
+            isBuiltIn = true,
+            setupCommand = "ftp ftp://venu@<phone-ip>:2121",
+            aiPrompt = "How do I connect FileZilla or Windows Explorer to my Venu Server FTP server on port 2121?"
+        ),
+        ServerModule(
             id = "adguard",
             name = "AdGuard Home",
             summary = "Network-wide DNS filtering, ad blocking, blocklists, and query logs.",

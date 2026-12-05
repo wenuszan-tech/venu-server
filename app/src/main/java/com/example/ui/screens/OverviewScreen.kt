@@ -37,9 +37,11 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Router
@@ -81,10 +83,12 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.DeviceVitals
 import com.example.data.UserPreferences
+import com.example.server.LocalFtpServer
 import com.example.server.ServerAccessLog
 import com.example.ui.components.RadialVitalGauge
 import com.example.ui.components.TelemetrySparkline
 import com.example.ui.theme.MonoFontFamily
+import com.example.viewmodel.FtpRuntimeState
 import com.example.viewmodel.ServerRuntimeState
 import java.util.Locale
 
@@ -95,10 +99,14 @@ fun OverviewScreen(
     ramHistory: List<Float>,
     tempHistory: List<Float>,
     serverState: ServerRuntimeState,
+    ftpState: FtpRuntimeState,
     onToggleServer: () -> Unit,
+    onToggleFtpServer: () -> Unit,
     onClearLogs: () -> Unit,
     onOpenDockMode: () -> Unit,
     onOpenAiWithPrompt: (String) -> Unit,
+    onOpenFtp: () -> Unit,
+    onOpenNetTools: () -> Unit,
     onOpenModules: () -> Unit,
     onOpenThemeSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -158,11 +166,28 @@ fun OverviewScreen(
                 )
             }
 
-            // Quick AI & Modules Action Strip
+            // Live FTP File Server Quick Card
+            item {
+                val activeFtpPort = if (ftpState.isRunning) ftpState.activePort else preferences.ftpPort
+                val ftpEndpoint = if (preferences.ftpAllowAnonymous) {
+                    "ftp://${vitals.lanIpAddress}:$activeFtpPort"
+                } else {
+                    "ftp://${preferences.ftpUsername}@${vitals.lanIpAddress}:$activeFtpPort"
+                }
+                FtpQuickCard(
+                    ftpState = ftpState,
+                    ftpEndpoint = ftpEndpoint,
+                    readOnly = preferences.ftpReadOnly,
+                    onToggleFtp = onToggleFtpServer,
+                    onOpenFtp = onOpenFtp
+                )
+            }
+
+            // Quick AI, Net Tools & Modules Action Strip
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FilledTonalButton(
                         onClick = {
@@ -171,9 +196,9 @@ fun OverviewScreen(
                             )
                         },
                         shape = MaterialTheme.shapes.medium,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
                         modifier = Modifier
-                            .weight(1.35f)
+                            .weight(1f)
                             .testTag("overview_ask_ai_button")
                     ) {
                         Icon(
@@ -181,9 +206,30 @@ fun OverviewScreen(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.quick_ask_ai),
+                            text = stringResource(R.string.nav_chat),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenNetTools,
+                        shape = MaterialTheme.shapes.medium,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("overview_net_tools_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Build,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.quick_net_tools),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -192,17 +238,17 @@ fun OverviewScreen(
                     OutlinedButton(
                         onClick = onOpenModules,
                         shape = MaterialTheme.shapes.medium,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
                         modifier = Modifier
-                            .weight(0.65f)
+                            .widthIn(min = 68.dp)
                             .testTag("overview_modules_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Dns,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.nav_modules),
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "${preferences.enabledModuleIds.size}",
                             fontFamily = MonoFontFamily,
@@ -722,6 +768,208 @@ private fun ServerMiniStat(label: String, value: String) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
+    }
+}
+
+@Composable
+private fun FtpQuickCard(
+    ftpState: FtpRuntimeState,
+    ftpEndpoint: String,
+    readOnly: Boolean,
+    onToggleFtp: () -> Unit,
+    onOpenFtp: () -> Unit
+) {
+    val isRunning = ftpState.isRunning
+    val accent = MaterialTheme.colorScheme.secondary
+    val borderColor by animateColorAsState(
+        targetValue = if (isRunning) accent.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(260),
+        label = "ftp_quick_border"
+    )
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isRunning) accent.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderShared,
+                            contentDescription = null,
+                            tint = if (isRunning) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.ftp_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = ftpEndpoint,
+                            fontFamily = MonoFontFamily,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = CircleShape,
+                    color = if (isRunning) accent.copy(alpha = 0.16f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isRunning) accent else MaterialTheme.colorScheme.outline)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (isRunning) {
+                                stringResource(R.string.ftp_status_online)
+                            } else {
+                                stringResource(R.string.ftp_status_offline)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isRunning) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val statsLine = if (isRunning) {
+                    "${ftpState.totalFileCount} files · ↑ ${LocalFtpServer.formatBytes(ftpState.bytesUploaded)} · ↓ ${LocalFtpServer.formatBytes(ftpState.bytesDownloaded)}"
+                } else {
+                    "${ftpState.totalFileCount} files shared · ${LocalFtpServer.formatBytes(ftpState.totalStorageBytes)}" +
+                        if (readOnly) " · Read-only" else ""
+                }
+                Text(
+                    text = statsLine,
+                    fontFamily = MonoFontFamily,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            ftpState.errorMessage?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = onToggleFtp,
+                    shape = MaterialTheme.shapes.small,
+                    colors = if (isRunning) {
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    } else {
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("overview_toggle_ftp_button")
+                ) {
+                    Icon(
+                        imageVector = if (isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isRunning) {
+                            stringResource(R.string.ftp_stop_button)
+                        } else {
+                            stringResource(R.string.ftp_start_button)
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenFtp,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("overview_open_ftp_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FolderShared,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.nav_ftp) + " & Files",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 

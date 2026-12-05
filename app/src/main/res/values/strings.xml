@@ -10,10 +10,28 @@
 
     <!-- Navigation -->
     <string name="nav_overview">Overview</string>
+    <string name="nav_ftp">FTP</string>
     <string name="nav_modules">Modules</string>
     <string name="nav_chat">Gemini AI</string>
     <string name="nav_tools">Tools</string>
     <string name="nav_settings">Settings</string>
+
+    <!-- FTP Server & File Transfer -->
+    <string name="ftp_title">FTP Server</string>
+    <string name="ftp_subtitle">LAN file transfer · PASV / EPSV / MLSD · FileZilla &amp; Explorer ready</string>
+    <string name="ftp_status_online">FTP ONLINE</string>
+    <string name="ftp_status_offline">FTP STOPPED</string>
+    <string name="ftp_start_button">Start FTP</string>
+    <string name="ftp_stop_button">Stop FTP</string>
+    <string name="ftp_copy_url">Copy FTP URL</string>
+    <string name="ftp_copied_url">FTP address copied</string>
+    <string name="ftp_import_files">Add files</string>
+    <string name="ftp_import_media">Photos/Video</string>
+    <string name="ftp_new_folder">New folder</string>
+    <string name="ftp_new_note">New note</string>
+    <string name="ftp_empty_folder">This folder is empty. Import files, take a photo from gallery, or upload over FTP.</string>
+    <string name="ftp_logs_empty">Start the FTP server and connect from FileZilla, WinSCP, or the Client tab to watch live transfers.</string>
+    <string name="quick_net_tools">Net Tools</string>
 
     <!-- Overview Screen -->
     <string name="overview_greeting_format">Hello, %1$s</string>

@@ -24,14 +24,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +61,7 @@ import com.example.ai.configureAppCheck
 import com.example.ui.components.AnimatedLaunchSplash
 import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.DockModeScreen
+import com.example.ui.screens.FtpServerScreen
 import com.example.ui.screens.ModulesScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
@@ -75,9 +76,9 @@ enum class AppDestination(
     val unselectedIcon: ImageVector
 ) {
     OVERVIEW("overview", R.string.nav_overview, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+    FTP("ftp", R.string.nav_ftp, Icons.Rounded.FolderShared, Icons.Outlined.FolderShared),
     MODULES("modules", R.string.nav_modules, Icons.Rounded.Dns, Icons.Outlined.Dns),
     CHAT("chat", R.string.nav_chat, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
-    TOOLS("tools", R.string.nav_tools, Icons.Rounded.Build, Icons.Outlined.Build),
     SETTINGS("settings", R.string.nav_settings, Icons.Rounded.Palette, Icons.Outlined.Palette)
 }
 
@@ -107,6 +108,8 @@ private fun VenuServerApp(
     val ramHistory by viewModel.ramHistory.collectAsStateWithLifecycle()
     val tempHistory by viewModel.tempHistory.collectAsStateWithLifecycle()
     val serverState by viewModel.serverState.collectAsStateWithLifecycle()
+    val ftpState by viewModel.ftpState.collectAsStateWithLifecycle()
+    val ftpClientState by viewModel.ftpClientState.collectAsStateWithLifecycle()
     val chatState by viewModel.chatState.collectAsStateWithLifecycle()
     val toolsState by viewModel.toolsState.collectAsStateWithLifecycle()
 
@@ -114,13 +117,20 @@ private fun VenuServerApp(
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var splashReplayKey by rememberSaveable { mutableIntStateOf(0) }
     var inDockMode by rememberSaveable { mutableStateOf(false) }
+    var showNetTools by rememberSaveable { mutableStateOf(false) }
+
+    // Close Network Tools overlay on system back press
+    BackHandler(enabled = !showSplash && !inDockMode && showNetTools) {
+        showNetTools = false
+    }
 
     // Return to Overview from any secondary tab on system back press
-    BackHandler(enabled = !showSplash && !inDockMode && currentDestination != AppDestination.OVERVIEW) {
+    BackHandler(enabled = !showSplash && !inDockMode && !showNetTools && currentDestination != AppDestination.OVERVIEW) {
         currentDestination = AppDestination.OVERVIEW
     }
 
     val openAiWithPrompt: (String) -> Unit = { prompt ->
+        showNetTools = false
         currentDestination = AppDestination.CHAT
         viewModel.sendChatMessage(prompt)
     }
@@ -171,9 +181,11 @@ private fun VenuServerApp(
                                     ramHistory = ramHistory,
                                     tempHistory = tempHistory,
                                     serverState = serverState,
+                                    ftpState = ftpState,
+                                    ftpClientState = ftpClientState,
                                     chatState = chatState,
-                                    toolsState = toolsState,
                                     onOpenDockMode = { inDockMode = true },
+                                    onOpenNetTools = { showNetTools = true },
                                     onOpenAiWithPrompt = openAiWithPrompt,
                                     onNavigate = { currentDestination = it },
                                     onReplaySplash = {
@@ -226,9 +238,11 @@ private fun VenuServerApp(
                                 ramHistory = ramHistory,
                                 tempHistory = tempHistory,
                                 serverState = serverState,
+                                ftpState = ftpState,
+                                ftpClientState = ftpClientState,
                                 chatState = chatState,
-                                toolsState = toolsState,
                                 onOpenDockMode = { inDockMode = true },
+                                onOpenNetTools = { showNetTools = true },
                                 onOpenAiWithPrompt = openAiWithPrompt,
                                 onNavigate = { currentDestination = it },
                                 onReplaySplash = {
@@ -238,6 +252,30 @@ private fun VenuServerApp(
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
+                    }
+                }
+
+                // Full-screen Network Tools sub-screen overlay (launched from Overview)
+                AnimatedVisibility(
+                    visible = showNetTools,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    Scaffold(
+                        contentWindowInsets = WindowInsets.safeDrawing,
+                        containerColor = MaterialTheme.colorScheme.background
+                    ) { innerPadding ->
+                        ToolsScreen(
+                            serverPort = if (serverState.isRunning) serverState.activePort else preferences.serverPort,
+                            toolsState = toolsState,
+                            onRunDns = viewModel::runDnsLookup,
+                            onRunHttp = viewModel::runHttpCheck,
+                            onRunTcpProbe = viewModel::runTcpProbe,
+                            onRunWakeOnLan = viewModel::runWakeOnLan,
+                            onClearResults = viewModel::clearToolResults,
+                            onBack = { showNetTools = false },
+                            modifier = Modifier.padding(innerPadding)
+                        )
                     }
                 }
 
@@ -285,9 +323,11 @@ private fun DestinationHost(
     ramHistory: List<Float>,
     tempHistory: List<Float>,
     serverState: com.example.viewmodel.ServerRuntimeState,
+    ftpState: com.example.viewmodel.FtpRuntimeState,
+    ftpClientState: com.example.viewmodel.FtpClientUiState,
     chatState: com.example.viewmodel.ChatUiState,
-    toolsState: com.example.viewmodel.ToolsUiState,
     onOpenDockMode: () -> Unit,
+    onOpenNetTools: () -> Unit,
     onOpenAiWithPrompt: (String) -> Unit,
     onNavigate: (AppDestination) -> Unit,
     onReplaySplash: () -> Unit,
@@ -306,12 +346,45 @@ private fun DestinationHost(
                 ramHistory = ramHistory,
                 tempHistory = tempHistory,
                 serverState = serverState,
+                ftpState = ftpState,
                 onToggleServer = viewModel::toggleServer,
+                onToggleFtpServer = viewModel::toggleFtpServer,
                 onClearLogs = viewModel::clearAccessLogs,
                 onOpenDockMode = onOpenDockMode,
                 onOpenAiWithPrompt = onOpenAiWithPrompt,
+                onOpenFtp = { onNavigate(AppDestination.FTP) },
+                onOpenNetTools = onOpenNetTools,
                 onOpenModules = { onNavigate(AppDestination.MODULES) },
                 onOpenThemeSettings = { onNavigate(AppDestination.SETTINGS) }
+            )
+
+            AppDestination.FTP -> FtpServerScreen(
+                preferences = preferences,
+                vitals = vitals,
+                ftpState = ftpState,
+                clientState = ftpClientState,
+                onToggleServer = viewModel::toggleFtpServer,
+                onSetPort = viewModel::setFtpPort,
+                onSaveCredentials = viewModel::setFtpCredentials,
+                onRegeneratePassword = viewModel::regenerateFtpPassword,
+                onSetAllowAnonymous = viewModel::setFtpAllowAnonymous,
+                onSetReadOnly = viewModel::setFtpReadOnly,
+                onClearLogs = viewModel::clearFtpLogs,
+                onClearNotice = viewModel::clearFtpNotice,
+                onRefreshFiles = viewModel::refreshFtpFiles,
+                onOpenDirectory = viewModel::openFtpDirectory,
+                onNavigateUp = viewModel::navigateFtpUp,
+                onCreateFolder = viewModel::createFtpFolder,
+                onCreateTextNote = viewModel::createFtpTextNote,
+                onImportUris = viewModel::importFilesToFtp,
+                onExportFile = viewModel::exportFtpFileToUri,
+                onRenameItem = viewModel::renameFtpItem,
+                onDeleteItem = viewModel::deleteFtpItem,
+                onClientConnectList = { host, port, user, pass, path ->
+                    viewModel.connectAndListRemoteFtp(host, port, user, pass, path)
+                },
+                onClientDownload = viewModel::downloadRemoteFtpFile,
+                onClientUpload = viewModel::uploadLocalFileToRemoteFtp
             )
 
             AppDestination.MODULES -> ModulesScreen(
@@ -330,16 +403,6 @@ private fun DestinationHost(
                 onDismissError = viewModel::dismissChatError,
                 onToggleVitalsContext = viewModel::setIncludeVitalsInAi,
                 onSelectModel = viewModel::setAiModel
-            )
-
-            AppDestination.TOOLS -> ToolsScreen(
-                serverPort = if (serverState.isRunning) serverState.activePort else preferences.serverPort,
-                toolsState = toolsState,
-                onRunDns = viewModel::runDnsLookup,
-                onRunHttp = viewModel::runHttpCheck,
-                onRunTcpProbe = viewModel::runTcpProbe,
-                onRunWakeOnLan = viewModel::runWakeOnLan,
-                onClearResults = viewModel::clearToolResults
             )
 
             AppDestination.SETTINGS -> SettingsScreen(
