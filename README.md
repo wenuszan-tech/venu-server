@@ -24,5 +24,3 @@ Turn your Android device into a lightweight, self-hosted **Home Server**—no ro
 * By default, the server is accessible only on your local Wi-Fi network.
 * Set a username and password in the app settings before exposing the server or sharing on public networks.
 
-## 📄 License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
