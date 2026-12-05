@@ -1,3 +1,5 @@
+<img width="599" height="333" alt="image" src="https://github.com/user-attachments/assets/5936f9df-8a7f-464b-943f-cfc9e519c7f5" />
+
 # Home Server APK
 
 Turn your Android device into a lightweight, self-hosted **Home Server**—no root required. Share files, stream media, and manage your local network effortlessly right from your pocket.
