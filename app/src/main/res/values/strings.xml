@@ -1,0 +1,76 @@
+<resources>
+    <string name="app_name">Venu Server</string>
+    <string name="app_logo_desc">Venu Server logo</string>
+
+    <!-- Splash / Launch -->
+    <string name="splash_title">VENU SERVER</string>
+    <string name="splash_tagline">Personal Android Home Server &amp; AI Hub</string>
+    <string name="splash_skip">Skip</string>
+    <string name="owner_pill_format">NODE OWNER · %1$s</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_modules">Modules</string>
+    <string name="nav_chat">Gemini AI</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Overview Screen -->
+    <string name="overview_greeting_format">Hello, %1$s</string>
+    <string name="overview_dock_mode_desc">Open Dock standby clock mode</string>
+    <string name="server_status_online">SERVER ONLINE</string>
+    <string name="server_status_offline">SERVER STOPPED</string>
+    <string name="server_start_button">Start server</string>
+    <string name="server_stop_button">Stop server</string>
+    <string name="server_copy_url">Copy URL</string>
+    <string name="server_open_browser">Open panel</string>
+    <string name="server_copied_toast">Dashboard URL copied</string>
+    <string name="server_lan_hint">Embedded HTTP dashboard · /api/overview · /api/modules · /health</string>
+    <string name="vitals_section_title">Live Hardware Vitals</string>
+    <string name="logs_section_title">HTTP Access Log</string>
+    <string name="logs_clear">Clear</string>
+    <string name="logs_empty">Start the server and open the dashboard URL or run an HTTP check to see live incoming requests.</string>
+    <string name="quick_ask_ai">Ask Gemini about my server</string>
+
+    <!-- Modules Screen -->
+    <string name="modules_title">Server Modules</string>
+    <string name="modules_subtitle_format">%1$d tracked · Device RAM: %2$s</string>
+    <string name="modules_search_hint">Search modules or ports…</string>
+    <string name="modules_clear_search_desc">Clear search query</string>
+    <string name="modules_empty">No modules match your search filter.</string>
+    <string name="modules_ask_gemini">Ask Gemini 3.5</string>
+    <string name="modules_copy_cmd">Copy command</string>
+    <string name="modules_copied_cmd">Command copied</string>
+    <string name="modules_catalog_note">Reference catalog &amp; RAM planner synced to your live /api/modules endpoint.</string>
+
+    <!-- AI Chat Screen -->
+    <string name="chat_title">Gemini Assistant</string>
+    <string name="chat_clear_desc">Clear chat history</string>
+    <string name="chat_input_hint">Ask Gemini anything about your server…</string>
+    <string name="chat_send_desc">Send message</string>
+    <string name="chat_stop_desc">Stop generating</string>
+    <string name="chat_retry">Retry</string>
+    <string name="chat_copy_code">Copy</string>
+    <string name="chat_copied_code">Snippet copied</string>
+    <string name="chat_thinking">Gemini is thinking…</string>
+    <string name="chat_context_on">Vitals ON</string>
+    <string name="chat_context_off">Vitals OFF</string>
+
+    <!-- Tools Screen -->
+    <string name="tools_title">Network Tools</string>
+    <string name="tools_subtitle">Live diagnostics running directly on Android sockets</string>
+    <string name="tools_results_title">Recent Output</string>
+    <string name="tools_results_empty">Run a DNS lookup, HTTP probe, TCP port check, or Wake-on-LAN broadcast above.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Theme &amp; Settings</string>
+    <string name="settings_subtitle">Personalize Venu Server UI, profile, AI &amp; HTTP daemon</string>
+    <string name="settings_reset_theme">Reset theme</string>
+    <string name="settings_replay_splash">Replay open animation</string>
+    <string name="settings_save">Save</string>
+
+    <!-- Dock Mode -->
+    <string name="dock_exit_desc">Exit Dock Mode</string>
+    <string name="dock_night_mode">Red Night</string>
+    <string name="dock_oled_drift">OLED Drift</string>
+</resources>

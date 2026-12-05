@@ -1,0 +1,6 @@
+{
+  "name": "Venu Server",
+  "description": "Personal Android home server control hub by venu with animated launch, live device vitals, embedded LAN web dashboard, network tools, dock mode, customizable themes, and a Gemini 3.5 Flash-Lite AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
