@@ -300,6 +300,7 @@ class VenuServerViewModel(application: Application) : AndroidViewModel(applicati
     fun setShowSplashAnimation(enabled: Boolean) = viewModelScope.launch { prefsRepo.setShowSplashAnimation(enabled) }
     fun setIncludeVitalsInAi(include: Boolean) = viewModelScope.launch { prefsRepo.setIncludeVitalsInAi(include) }
     fun setAiModel(choice: AiModelChoice) = viewModelScope.launch { prefsRepo.setAiModel(choice) }
+    fun setGeminiApiKey(apiKey: String) = viewModelScope.launch { prefsRepo.setGeminiApiKey(apiKey) }
     fun setRequireAuthToken(required: Boolean) = viewModelScope.launch { prefsRepo.setRequireAuthToken(required) }
     fun setDockRedNightMode(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDockRedNightMode(enabled) }
     fun setDockOledDrift(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDockOledDrift(enabled) }
@@ -353,11 +354,14 @@ class VenuServerViewModel(application: Application) : AndroidViewModel(applicati
         val systemInstruction = buildSystemPrompt(prefs)
 
         activeChatJob = viewModelScope.launch {
-            if (ensureFirebaseInitialized(getApplication()) == null) {
-                Log.e(TAG, "Default FirebaseApp is not initialized; app/google-services.json was likely missing during build.")
+            val resolvedApiKey = prefs.geminiApiKey.takeIf { GeminiChatService.isUsableApiKey(it) }
+                ?: GeminiChatService.buildConfigApiKey()
+
+            if (resolvedApiKey == null && ensureFirebaseInitialized(getApplication()) == null) {
+                Log.w(TAG, "No Gemini API key configured and default FirebaseApp is not initialized.")
                 removePlaceholderAndSetError(
                     assistantTurnId,
-                    "Firebase isn't initialized in this APK (missing app/google-services.json at build time). Rebuild with app/google-services.json included or set GOOGLE_SERVICES_JSON in GitHub Actions secrets.",
+                    "Add your Gemini API key in Settings -> Gemini AI Engine (or set GEMINI_API_KEY in GitHub secrets) to start chatting.",
                     prompt
                 )
                 return@launch
@@ -368,6 +372,7 @@ class VenuServerViewModel(application: Application) : AndroidViewModel(applicati
                     systemPrompt = systemInstruction,
                     historyTurns = previousMessages,
                     userMessage = prompt,
+                    apiKey = resolvedApiKey,
                     onDelta = { accumulated, modelId ->
                         _chatState.update { state ->
                             state.copy(

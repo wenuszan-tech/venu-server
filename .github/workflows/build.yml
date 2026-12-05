@@ -38,6 +38,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Accept Android SDK licenses
         run: |
@@ -61,35 +63,50 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Restore and verify google-services.json
+      - name: Configure optional Gemini API key & Firebase config
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
+            echo "Injected GEMINI_API_KEY into .env from GitHub Secrets."
+          fi
           if [ ! -f app/google-services.json ]; then
             if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
               echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64."
             elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON."
             fi
           fi
-          if [ ! -f app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json! Firebase AI (Gemini) requires it at build time. Commit app/google-services.json or add GOOGLE_SERVICES_JSON (raw JSON) or GOOGLE_SERVICES_JSON_BASE64 to GitHub repository secrets."
-            exit 1
+          if [ -z "$GEMINI_API_KEY" ] && [ ! -f app/google-services.json ]; then
+            echo "::notice::Building without GEMINI_API_KEY or app/google-services.json. Add GEMINI_API_KEY to GitHub Secrets or enter your API key in Settings -> Gemini AI Engine inside the app."
           fi
-          if ! grep -q "com.aistudio.venuserver.k7mpxr" app/google-services.json; then
-            echo "::error::app/google-services.json does not contain package com.aistudio.venuserver.k7mpxr."
-            exit 1
-          fi
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:testDebugUnitTest --stacktrace
+          else
+            gradle :app:testDebugUnitTest --stacktrace
+          fi
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
+
+      - name: Clean up temporary secrets
+        if: always()
+        run: rm -f .env
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -128,6 +145,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Accept Android SDK licenses
         run: |
@@ -145,36 +164,41 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/my-upload-key.jks"
 
-      - name: Restore and verify google-services.json
+      - name: Configure optional Gemini API key & Firebase config
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
+            echo "Injected GEMINI_API_KEY into .env from GitHub Secrets."
+          fi
           if [ ! -f app/google-services.json ]; then
             if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
               echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64."
             elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON."
             fi
           fi
-          if [ ! -f app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json! Firebase AI (Gemini) requires it at build time. Commit app/google-services.json or add GOOGLE_SERVICES_JSON (raw JSON) or GOOGLE_SERVICES_JSON_BASE64 to GitHub repository secrets."
-            exit 1
+          if [ -z "$GEMINI_API_KEY" ] && [ ! -f app/google-services.json ]; then
+            echo "::notice::Building release without GEMINI_API_KEY or app/google-services.json. Users can enter their own Gemini API key in Settings -> Gemini AI Engine."
           fi
-          if ! grep -q "com.aistudio.venuserver.k7mpxr" app/google-services.json; then
-            echo "::error::app/google-services.json does not contain package com.aistudio.venuserver.k7mpxr."
-            exit 1
-          fi
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
 
       - name: Build release APK and AAB
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+          else
+            gradle :app:assembleRelease :app:bundleRelease --stacktrace
+          fi
 
       - name: Generate SHA-256 checksums
         run: |
@@ -183,9 +207,9 @@ jobs:
           cp app/build/outputs/bundle/release/*.aab dist/
           (cd dist && sha256sum *.apk *.aab > SHA256SUMS)
 
-      - name: Clean up release keystore
+      - name: Clean up temporary secrets & keystore
         if: always()
-        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks"
+        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks" .env
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4

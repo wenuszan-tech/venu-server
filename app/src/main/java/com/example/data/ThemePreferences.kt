@@ -60,6 +60,7 @@ data class UserPreferences(
     val authToken: String = "venu-4920",
     val includeVitalsInAi: Boolean = true,
     val aiModel: AiModelChoice = AiModelChoice.FLASH_LITE_35,
+    val geminiApiKey: String = "",
     val dockRedNightMode: Boolean = false,
     val dockOledDrift: Boolean = true,
     val enabledModuleIds: Set<String> = setOf("dashboard", "ftp", "caddy", "ssh", "jellyfin", "syncthing", "tailscale"),
@@ -84,6 +85,7 @@ class PreferencesRepository(private val context: Context) {
         val AUTH_TOKEN = stringPreferencesKey("auth_token")
         val INCLUDE_VITALS_AI = booleanPreferencesKey("include_vitals_in_ai")
         val AI_MODEL = stringPreferencesKey("ai_model")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val DOCK_RED_NIGHT = booleanPreferencesKey("dock_red_night")
         val DOCK_OLED_DRIFT = booleanPreferencesKey("dock_oled_drift")
         val ENABLED_MODULES = stringSetPreferencesKey("enabled_modules")
@@ -112,6 +114,7 @@ class PreferencesRepository(private val context: Context) {
             includeVitalsInAi = prefs[Keys.INCLUDE_VITALS_AI] ?: true,
             aiModel = prefs[Keys.AI_MODEL]?.let { runCatching { AiModelChoice.valueOf(it) }.getOrNull() }
                 ?: AiModelChoice.FLASH_LITE_35,
+            geminiApiKey = prefs[Keys.GEMINI_API_KEY]?.trim().orEmpty(),
             dockRedNightMode = prefs[Keys.DOCK_RED_NIGHT] ?: false,
             dockOledDrift = prefs[Keys.DOCK_OLED_DRIFT] ?: true,
             enabledModuleIds = prefs[Keys.ENABLED_MODULES]
@@ -174,6 +177,17 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setAiModel(choice: AiModelChoice) {
         context.dataStore.edit { it[Keys.AI_MODEL] = choice.name }
+    }
+
+    suspend fun setGeminiApiKey(apiKey: String) {
+        val cleaned = apiKey.trim().take(256)
+        context.dataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(Keys.GEMINI_API_KEY)
+            } else {
+                prefs[Keys.GEMINI_API_KEY] = cleaned
+            }
+        }
     }
 
     suspend fun setDockRedNightMode(enabled: Boolean) {

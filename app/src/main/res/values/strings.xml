@@ -86,6 +86,18 @@
     <string name="settings_reset_theme">Reset theme</string>
     <string name="settings_replay_splash">Replay open animation</string>
     <string name="settings_save">Save</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_gemini_key_label">Gemini API key</string>
+    <string name="settings_gemini_key_placeholder">Paste key from aistudio.google.com/apikey</string>
+    <string name="settings_gemini_key_hint">Stored locally on this device. Leave empty to use a build-time GEMINI_API_KEY or Firebase AI.</string>
+    <string name="settings_gemini_key_saved">Gemini API key saved</string>
+    <string name="settings_gemini_key_cleared">Gemini API key cleared</string>
+    <string name="settings_toggle_key_visibility">Toggle API key visibility</string>
+    <string name="settings_ai_mode_custom_key">Using in-app API key</string>
+    <string name="settings_ai_mode_build_key">Using build-time API key</string>
+    <string name="settings_ai_mode_firebase">Using Firebase AI</string>
+    <string name="settings_ai_mode_missing">API key needed</string>
+    <string name="chat_open_settings">Add key</string>
 
     <!-- Dock Mode -->
     <string name="dock_exit_desc">Exit Dock Mode</string>

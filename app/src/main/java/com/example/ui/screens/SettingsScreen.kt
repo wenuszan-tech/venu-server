@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsEthernet
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -68,9 +71,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ai.GeminiChatService
+import com.example.ai.ensureFirebaseInitialized
 import com.example.data.AccentPalette
 import com.example.data.AiModelChoice
 import com.example.data.CornerStyle
@@ -93,6 +100,7 @@ fun SettingsScreen(
     onSetRequireAuth: (Boolean) -> Unit,
     onRegenerateToken: () -> Unit,
     onSetAiModel: (AiModelChoice) -> Unit,
+    onSetGeminiApiKey: (String) -> Unit,
     onSetIncludeVitalsInAi: (Boolean) -> Unit,
     onResetTheme: () -> Unit,
     modifier: Modifier = Modifier
@@ -102,9 +110,15 @@ fun SettingsScreen(
 
     var ownerDraft by remember { mutableStateOf(preferences.ownerName) }
     var portDraft by remember { mutableStateOf(preferences.serverPort.toString()) }
+    var apiKeyDraft by remember { mutableStateOf(preferences.geminiApiKey) }
+    var showApiKey by remember { mutableStateOf(false) }
+
+    val hasBuildApiKey = remember { GeminiChatService.buildConfigApiKey() != null }
+    val hasFirebaseReady = remember(context) { ensureFirebaseInitialized(context) != null }
 
     LaunchedEffect(preferences.ownerName) { ownerDraft = preferences.ownerName }
     LaunchedEffect(preferences.serverPort) { portDraft = preferences.serverPort.toString() }
+    LaunchedEffect(preferences.geminiApiKey) { apiKeyDraft = preferences.geminiApiKey }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -424,6 +438,130 @@ fun SettingsScreen(
                                 modifier = Modifier.testTag("settings_ai_vitals_switch")
                             )
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        val hasCustomKey = GeminiChatService.isUsableApiKey(preferences.geminiApiKey)
+                        val modeLabel = when {
+                            hasCustomKey -> stringResource(R.string.settings_ai_mode_custom_key)
+                            hasBuildApiKey -> stringResource(R.string.settings_ai_mode_build_key)
+                            hasFirebaseReady -> stringResource(R.string.settings_ai_mode_firebase)
+                            else -> stringResource(R.string.settings_ai_mode_missing)
+                        }
+                        val isConfigured = hasCustomKey || hasBuildApiKey || hasFirebaseReady
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Key,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_gemini_key_label),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isConfigured) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Text(
+                                    text = modeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isConfigured) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = apiKeyDraft,
+                            onValueChange = { apiKeyDraft = it.replace("\n", "").take(256) },
+                            label = { Text(stringResource(R.string.settings_gemini_key_label)) },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.settings_gemini_key_placeholder),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            singleLine = true,
+                            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { showApiKey = !showApiKey },
+                                    modifier = Modifier.testTag("settings_toggle_gemini_key_visibility")
+                                ) {
+                                    Icon(
+                                        imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = stringResource(R.string.settings_toggle_key_visibility)
+                                    )
+                                }
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_gemini_key_input")
+                        )
+
+                        val savedMsg = stringResource(R.string.settings_gemini_key_saved)
+                        val clearedMsg = stringResource(R.string.settings_gemini_key_cleared)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    onSetGeminiApiKey(apiKeyDraft)
+                                    Toast.makeText(
+                                        context,
+                                        if (apiKeyDraft.isBlank()) clearedMsg else savedMsg,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                enabled = apiKeyDraft.trim() != preferences.geminiApiKey.trim(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_save_gemini_key_button")
+                            ) {
+                                Text(stringResource(R.string.settings_save))
+                            }
+                            if (preferences.geminiApiKey.isNotEmpty() || apiKeyDraft.isNotEmpty()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        apiKeyDraft = ""
+                                        onSetGeminiApiKey("")
+                                        Toast.makeText(context, clearedMsg, Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("settings_clear_gemini_key_button")
+                                ) {
+                                    Text(stringResource(R.string.settings_clear))
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.settings_gemini_key_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

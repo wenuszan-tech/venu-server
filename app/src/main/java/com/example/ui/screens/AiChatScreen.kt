@@ -99,6 +99,7 @@ fun AiChatScreen(
     onDismissError: () -> Unit,
     onToggleVitalsContext: (Boolean) -> Unit,
     onSelectModel: (AiModelChoice) -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var inputText by rememberSaveable { mutableStateOf("") }
@@ -281,6 +282,14 @@ fun AiChatScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f)
                             )
+                            if (onOpenSettings != null && "api key" in err.message.lowercase()) {
+                                TextButton(
+                                    onClick = onOpenSettings,
+                                    modifier = Modifier.testTag("chat_open_settings_button")
+                                ) {
+                                    Text(stringResource(R.string.chat_open_settings))
+                                }
+                            }
                             TextButton(
                                 onClick = { onSendMessage(err.failedPrompt) },
                                 modifier = Modifier.testTag("chat_retry_button")

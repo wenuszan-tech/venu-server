@@ -402,7 +402,8 @@ private fun DestinationHost(
                 onClearChat = viewModel::clearChat,
                 onDismissError = viewModel::dismissChatError,
                 onToggleVitalsContext = viewModel::setIncludeVitalsInAi,
-                onSelectModel = viewModel::setAiModel
+                onSelectModel = viewModel::setAiModel,
+                onOpenSettings = { onNavigate(AppDestination.SETTINGS) }
             )
 
             AppDestination.SETTINGS -> SettingsScreen(
@@ -418,6 +419,7 @@ private fun DestinationHost(
                 onSetRequireAuth = viewModel::setRequireAuthToken,
                 onRegenerateToken = viewModel::regenerateAuthToken,
                 onSetAiModel = viewModel::setAiModel,
+                onSetGeminiApiKey = viewModel::setGeminiApiKey,
                 onSetIncludeVitalsInAi = viewModel::setIncludeVitalsInAi,
                 onResetTheme = viewModel::resetThemeDefaults
             )
